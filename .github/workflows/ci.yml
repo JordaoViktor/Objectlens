@@ -1,0 +1,289 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+  PNPM_VERSION: "12.29.0"
+
+jobs:
+  backend-quality:
+    name: Backend lint, types, unit & contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.13.16"
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - name: Install Python dependencies (locked)
+        working-directory: apps/api
+        run: uv sync --locked
+      - name: Ruff format check
+        working-directory: apps/api
+        run: uv run ruff format --check src tests
+      - name: Ruff lint
+        working-directory: apps/api
+        run: uv run ruff check src tests
+      - name: Mypy strict
+        working-directory: apps/api
+        run: uv run mypy src/objectlens
+      - name: Unit, contract & fast vision tests
+        working-directory: apps/api
+        env:
+          APP_ENV: test
+          DEMO_MODE: "true"
+          SESSION_SECRET: ci_test_session_secret_abcdefghijklmnopqrstuvwxyz
+          DATABASE_URL: postgresql+psycopg://invalid:invalid@127.0.0.1:1/invalid
+          REDIS_URL: redis://127.0.0.1:1/0
+        run: |
+          uv run pytest tests/unit tests/contract tests/vision -m "not integration and not security and not real_model" \
+            --cov=objectlens --cov-report=xml --cov-report=term --junitxml=junit-backend.xml
+      - name: Upload backend reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-reports
+          path: |
+            apps/api/coverage.xml
+            apps/api/junit-backend.xml
+
+  backend-integration:
+    name: Integration & security (Testcontainers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.13.16"
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - name: Install ffmpeg & dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          cd apps/api && uv sync --locked
+      - name: Integration and security tests
+        working-directory: apps/api
+        env:
+          APP_ENV: test
+          DEMO_MODE: "true"
+          SESSION_SECRET: ci_test_session_secret_abcdefghijklmnopqrstuvwxyz
+        run: |
+          uv run pytest tests/integration tests/security -m "integration or security" -q --junitxml=junit-integration.xml
+      - name: Upload integration reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-integration-reports
+          path: apps/api/junit-integration.xml
+
+  frontend-quality:
+    name: Frontend lint, types, unit & build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Enable pnpm
+        run: corepack enable && corepack prepare pnpm@12.29.0 --activate
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: ESLint
+        run: pnpm --filter @objectlens/web lint
+      - name: TypeScript
+        run: pnpm --filter @objectlens/web typecheck
+      - name: Vitest
+        run: pnpm --filter @objectlens/web exec vitest run --reporter=junit --outputFile=junit-web.xml
+      - name: Production build
+        run: pnpm --filter @objectlens/web build
+        env:
+          API_INTERNAL_URL: http://127.0.0.1:8000
+          NEXT_PUBLIC_WS_BASE: ws://localhost:8000
+      - name: Upload frontend reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-reports
+          path: apps/web/junit-web.xml
+
+  contracts:
+    name: Contract drift check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.13.16"
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable && corepack prepare pnpm@12.29.0 --activate
+      - run: cd apps/api && uv sync --locked
+      - run: pnpm install --frozen-lockfile
+      - name: Regenerate contracts
+        env:
+          APP_ENV: test
+          DEMO_MODE: "true"
+          SESSION_SECRET: ci_test_session_secret_abcdefghijklmnopqrstuvwxyz
+          DATABASE_URL: postgresql+psycopg://invalid:invalid@127.0.0.1:1/invalid
+          REDIS_URL: redis://127.0.0.1:1/0
+        run: |
+          (cd apps/api && uv run python ../../scripts/export_contracts.py)
+          pnpm exec openapi-typescript packages/contracts/openapi.json -o packages/contracts/openapi-types.ts
+      - name: Fail on snapshot drift
+        run: git diff --exit-code -- packages/contracts/openapi.json packages/contracts/openapi-types.ts
+
+  docker-build:
+    name: Build CPU container images
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose config
+        run: |
+          cat > .env <<'ENV'
+          POSTGRES_USER=objectlens
+          POSTGRES_PASSWORD=ci_compose_password
+          SESSION_SECRET=ci_compose_session_secret_abcdefghijklmnopqrstuvwxyz
+          ALLOWED_ORIGINS=http://localhost:3000
+          ENV
+          docker compose --profile cpu config --quiet
+      - name: Build API/worker image
+        run: docker build -f infra/docker/Dockerfile.api -t objectlens-api:ci .
+      - name: Build web image
+        run: docker build -f infra/docker/Dockerfile.web -t objectlens-web:ci --build-arg NEXT_PUBLIC_WS_BASE=ws://localhost:8000 .
+
+  e2e:
+    name: Playwright E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: objectlens
+          POSTGRES_PASSWORD: ci_e2e_password
+          POSTGRES_DB: objectlens
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U objectlens -d objectlens"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      APP_ENV: development
+      API_HOST: 127.0.0.1
+      API_PORT: "8000"
+      WEB_PORT: "3000"
+      DATABASE_URL: postgresql+psycopg://objectlens:ci_e2e_password@127.0.0.1:5432/objectlens
+      REDIS_URL: redis://127.0.0.1:6379/0
+      SESSION_SECRET: ci_e2e_session_secret_abcdefghijklmnopqrstuvwxyz
+      ALLOWED_ORIGINS: http://localhost:3000
+      DEMO_MODE: "true"
+      LOGIN_RATE_LIMIT_PER_MINUTE: "200"
+      MODEL_DIR: .local/models-ci
+      NEXT_PUBLIC_WS_BASE: ws://localhost:8000
+      API_INTERNAL_URL: http://127.0.0.1:8000
+      SEED_EMAIL: e2e@objectlens.test
+      SEED_PASSWORD: e2e-password-123
+      E2E_EMAIL: e2e@objectlens.test
+      E2E_PASSWORD: e2e-password-123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.13.16"
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable && corepack prepare pnpm@12.29.0 --activate
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: cd apps/api && uv sync --locked
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @objectlens/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @objectlens/web build
+      - name: Migrate & seed
+        env:
+          SEED_EMAIL: e2e@objectlens.test
+          SEED_PASSWORD: e2e-password-123
+        run: |
+          (cd apps/api && uv run alembic upgrade head)
+          (cd apps/api && uv run python ../../scripts/seed.py)
+      - name: Start API, worker and web
+        run: |
+          (cd apps/api && nohup uv run uvicorn objectlens.main:app --host 127.0.0.1 --port 8000 > /tmp/api.log 2>&1 &)
+          (cd apps/api && nohup uv run celery -A objectlens.workers.celery_app:celery_app worker -B -Q offline,benchmarks,maintenance --concurrency=1 --prefetch-multiplier=1 --loglevel=INFO > /tmp/worker.log 2>&1 &)
+          nohup pnpm --filter @objectlens/web exec next start -H 127.0.0.1 -p 3000 > /tmp/web.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8000/health/live >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8000/health/live
+      - name: Run Playwright (chromium)
+        run: pnpm --filter @objectlens/web exec playwright test -c ../../tests/e2e/playwright.config.ts --project=chromium
+      - name: Run mobile Playwright
+        run: pnpm --filter @objectlens/web exec playwright test -c ../../tests/e2e/playwright.config.ts --project=mobile-chromium
+      - name: Upload Playwright artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-artifacts
+          path: |
+            apps/web/playwright-report
+            test-results
+            apps/web/junit-e2e.xml
+            /tmp/api.log
+            /tmp/worker.log
+            /tmp/web.log
+
+  supply-chain:
+    name: Dependency & secret scans
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.13.16"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable && corepack prepare pnpm@12.29.0 --activate
+      - run: cd apps/api && uv sync --locked
+      - run: pnpm install --frozen-lockfile
+      - name: Python dependency audit (triage required; do not blanket-ignore)
+        run: |
+          cd apps/api
+          uv export --frozen --no-dev --no-hashes --no-emit-project -o requirements-ci.txt
+          uvx --python 3.12 pip-audit -r requirements-ci.txt || { echo "::warning::pip-audit reported advisories; review and triage before merging"; exit 1; }
+      - name: pnpm audit (high/critical)
+        run: pnpm audit --audit-level high
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

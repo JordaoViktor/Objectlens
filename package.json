@@ -1,0 +1,23 @@
+{
+  "name": "objectlens-monorepo",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "dev:web": "pnpm --filter @objectlens/web dev",
+    "build:web": "pnpm --filter @objectlens/web build",
+    "lint:web": "pnpm --filter @objectlens/web lint",
+    "typecheck:web": "pnpm --filter @objectlens/web typecheck",
+    "test:web": "pnpm --filter @objectlens/web test",
+    "e2e": "pnpm --filter @objectlens/web exec playwright test -c ../../tests/e2e/playwright.config.ts",
+    "contracts": "pnpm --filter @objectlens/web typecheck && pnpm exec openapi-typescript packages/contracts/openapi.json -o packages/contracts/openapi-types.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss": "8.5.35",
+      "tinypool": "2.2.0"
+    }
+  }
+}

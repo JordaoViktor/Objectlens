@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-17T15:43:06.878117+00:00",
+  "model": {
+    "id": "yolo11n",
+    "family": "ultralytics-yolo",
+    "task": "detect",
+    "license": {
+      "code": "AGPL-3.0-or-later",
+      "weights": "AGPL-3.0-or-later",
+      "source": "https://github.com/ultralytics/ultralytics",
+      "notes": "Ultralytics YOLO and official weights are licensed under AGPL-3.0. ONNX export remains subject to the same AGPL-3.0 obligations."
+    },
+    "labels": 80
+  },
+  "fixture": {
+    "path": "datasets/fixtures/bus.jpg",
+    "sha256": "c02019c4979c191eb739ddd944445ef408dad5679acab6fd520ef9d434bfbc63",
+    "width": 810,
+    "height": 1080,
+    "frames": 30,
+    "warmup": 5,
+    "sampling": "same decoded image repeated in memory; decode excluded from timed calls",
+    "provenance": "Ultralytics sample image bus.jpg (https://ultralytics.com/images/bus.jpg), used under AGPL-3.0 with attribution to Ultralytics. Not private footage.",
+    "license": "AGPL-3.0 (Ultralytics sample asset; see attribution in docs/models.md)"
+  },
+  "config": {
+    "frames": 30,
+    "warmup": 5,
+    "input_size": 640,
+    "confidence": 0.25,
+    "iou": 0.5,
+    "device_preference": "auto",
+    "runtimes": [
+      "pytorch",
+      "onnx",
+      "onnx-coreml"
+    ]
+  },
+  "environment": {
+    "python": "3.12.16",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm",
+    "os": "Darwin",
+    "cpu_count": 14,
+    "timestamp_utc": "2026-12-17T15:43:06.915835+00:00",
+    "torch_version": "2.15.0",
+    "torch_mps_available": true,
+    "torch_mps_built": true,
+    "onnxruntime_version": "1.32.0",
+    "onnxruntime_providers": [
+      "CoreMLExecutionProvider",
+      "AzureExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "opencv_version": "5.1.0",
+    "ultralytics_version": "8.4.244"
+  },
+  "runs": [
+    {
+      "runtime_requested": "pytorch",
+      "runtime_actual": "pytorch-mps",
+      "device_actual": "mps",
+      "provider": "pytorch-mps",
+      "model_id": "yolo11n",
+      "weights_sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+      "weights_filename": "yolo11n.pt",
+      "cold_start_ms": 2505.86,
+      "detector_call": {
+        "count": 30,
+        "mean_ms": 8.942,
+        "p50_ms": 8.765,
+        "p95_ms": 10.531,
+        "p99_ms": 11.021,
+        "min_ms": 8.042,
+        "max_ms": 11.021,
+        "throughput_fps": 111.84
+      },
+      "pipeline_call": {
+        "count": 10,
+        "mean_ms": 9.286,
+        "p50_ms": 9.015,
+        "p95_ms": 10.518,
+        "p99_ms": 10.518,
+        "min_ms": 8.542,
+        "max_ms": 10.518,
+        "throughput_fps": 107.69
+      },
+      "pipeline_inference_ms_mean": 9.035,
+      "outputs_last_frame": 5,
+      "labels_last_frame": [
+        "bus",
+        "person"
+      ],
+      "label_counts_last_frame": {
+        "bus": 1,
+        "person": 4
+      },
+      "started_at": "2026-12-17T15:43:00.348852+00:00",
+      "completed_at": "2026-12-17T15:43:03.421236+00:00",
+      "fallback_reason": null
+    },
+    {
+      "runtime_requested": "onnx",
+      "runtime_actual": "onnx-cpu",
+      "device_actual": "cpu",
+      "provider": "onnx-cpu",
+      "model_id": "yolo11n",
+      "weights_sha256": "9da35bd857ebe5383414b81bcc388178b9981dbb0b018d868068f1b8d9fcf5f0",
+      "weights_filename": "yolo11n.onnx",
+      "cold_start_ms": 96.28,
+      "detector_call": {
+        "count": 30,
+        "mean_ms": 22.194,
+        "p50_ms": 21.968,
+        "p95_ms": 23.096,
+        "p99_ms": 23.59,
+        "min_ms": 21.519,
+        "max_ms": 23.59,
+        "throughput_fps": 45.06
+      },
+      "pipeline_call": {
+        "count": 10,
+        "mean_ms": 22.173,
+        "p50_ms": 22.184,
+        "p95_ms": 22.323,
+        "p99_ms": 22.323,
+        "min_ms": 22.046,
+        "max_ms": 22.323,
+        "throughput_fps": 45.1
+      },
+      "pipeline_inference_ms_mean": 21.965,
+      "outputs_last_frame": 5,
+      "labels_last_frame": [
+        "bus",
+        "person"
+      ],
+      "label_counts_last_frame": {
+        "bus": 1,
+        "person": 4
+      },
+      "started_at": "2026-12-17T15:43:03.421662+00:00",
+      "completed_at": "2026-12-17T15:43:04.523568+00:00",
+      "fallback_reason": null
+    },
+    {
+      "runtime_requested": "onnx-coreml",
+      "runtime_actual": "onnx-coreml",
+      "device_actual": "coreml",
+      "provider": "onnx-coreml",
+      "model_id": "yolo11n",
+      "weights_sha256": "9da35bd857ebe5383414b81bcc388178b9981dbb0b018d868068f1b8d9fcf5f0",
+      "weights_filename": "yolo11n.onnx",
+      "cold_start_ms": 2027.89,
+      "detector_call": {
+        "count": 30,
+        "mean_ms": 6.654,
+        "p50_ms": 6.654,
+        "p95_ms": 6.938,
+        "p99_ms": 6.956,
+        "min_ms": 6.351,
+        "max_ms": 6.956,
+        "throughput_fps": 150.28
+      },
+      "pipeline_call": {
+        "count": 10,
+        "mean_ms": 6.884,
+        "p50_ms": 6.862,
+        "p95_ms": 7.106,
+        "p99_ms": 7.106,
+        "min_ms": 6.72,
+        "max_ms": 7.106,
+        "throughput_fps": 145.26
+      },
+      "pipeline_inference_ms_mean": 6.667,
+      "outputs_last_frame": 5,
+      "labels_last_frame": [
+        "bus",
+        "person"
+      ],
+      "label_counts_last_frame": {
+        "bus": 1,
+        "person": 4
+      },
+      "started_at": "2026-12-17T15:43:04.524037+00:00",
+      "completed_at": "2026-12-17T15:43:06.860970+00:00",
+      "fallback_reason": null
+    }
+  ],
+  "parity": {
+    "method": "class-aware greedy IoU>=0.3 matching on fixed fixture frame",
+    "comparisons": {
+      "pytorch_vs_onnx": {
+        "reference_count": 5,
+        "candidate_count": 5,
+        "matched_count": 5,
+        "class_agreement": 1.0,
+        "mean_iou": 0.9711,
+        "min_iou": 0.9394,
+        "max_confidence_diff": 0.225,
+        "tolerance": {
+          "mean_iou_min": 0.75,
+          "class_agreement_min": 0.9,
+          "max_confidence_diff_max": 0.25
+        },
+        "passed": true
+      },
+      "pytorch_vs_onnx-coreml": {
+        "reference_count": 5,
+        "candidate_count": 5,
+        "matched_count": 5,
+        "class_agreement": 1.0,
+        "mean_iou": 0.9701,
+        "min_iou": 0.9378,
+        "max_confidence_diff": 0.2181,
+        "tolerance": {
+          "mean_iou_min": 0.75,
+          "class_agreement_min": 0.9,
+          "max_confidence_diff_max": 0.25
+        },
+        "passed": true
+      }
+    },
+    "passed": true
+  },
+  "limitations": [
+    "Latency is measured on one decoded fixture repeated in memory; decode is excluded.",
+    "Detector call includes adapter preprocessing, inference and postprocessing/NMS.",
+    "Parity compares outputs on one fixture frame, not dataset accuracy or mAP.",
+    "Timing on Apple Silicon PyTorch MPS uses torch.mps.synchronize() around timed calls."
+  ]
+}

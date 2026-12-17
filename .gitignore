@@ -1,0 +1,58 @@
+# Secrets and local configuration
+.env
+.env.local
+.env.*.local
+.local/
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+junit-*.xml
+*.egg-info/
+
+# Node / Next.js
+node_modules/
+apps/web/.next/
+apps/web/out/
+apps/web/coverage/
+apps/web/test-results/
+apps/web/playwright-report/
+playwright-report/
+test-results/
+.next/
+
+# Model weights and generated exports (manifest stays)
+.local/models/
+models/*.pt
+models/*.onnx
+models/*.pth
+models/*.engine
+
+# Media and generated artifacts with user data
+.local/media/
+.local/artifacts/
+datasets/**/*.mp4
+datasets/**/*.mov
+datasets/**/*.webm
+!datasets/fixtures/bus.jpg
+!datasets/fixtures/synthetic-demo.mp4
+!datasets/fixtures/demo-bus.mp4
+
+# Benchmarks generated with user data (curated docs reports are tracked explicitly)
+docs/benchmarks/latest.json
+
+# Runtime
+*.log
+*.cache
+runs/
+*.pid
+.DS_Store

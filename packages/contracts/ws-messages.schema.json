@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://objectlens.local/contracts/ws-messages.v1.schema.json",
+  "title": "ObjectLens WebSocket metadata messages (v1)",
+  "description": "Server-to-client metadata contract for live sessions. No raw frames, no secrets. Class labels are data, never executable instructions.",
+  "oneOf": [
+    { "$ref": "#/$defs/detections" },
+    { "$ref": "#/$defs/landmarks" },
+    { "$ref": "#/$defs/zone_event" },
+    { "$ref": "#/$defs/session_state" },
+    { "$ref": "#/$defs/error" },
+    { "$ref": "#/$defs/heartbeat" },
+    { "$ref": "#/$defs/config_ack" }
+  ],
+  "$defs": {
+    "bbox": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        { "type": "number", "minimum": 0, "maximum": 1 }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "detection": {
+      "type": "object",
+      "required": ["class_id", "label", "confidence", "bbox", "track_id"],
+      "properties": {
+        "class_id": { "type": "integer", "minimum": 0 },
+        "label": { "type": "string", "maxLength": 200 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "bbox": { "$ref": "#/$defs/bbox" },
+        "track_id": { "type": ["string", "null"], "maxLength": 64 },
+        "track_age": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "detections": {
+      "type": "object",
+      "required": [
+        "v", "type", "session_id", "frame_id", "source_timestamp_ms",
+        "source_width", "source_height", "model_id", "runtime",
+        "inference_ms", "processing_ms", "detections", "metrics"
+      ],
+      "properties": {
+        "v": { "const": 1 },
+        "type": { "const": "detections" },
+        "session_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "frame_id": { "type": "integer", "minimum": 0 },
+        "source_timestamp_ms": { "type": "integer", "minimum": 0 },
+        "source_width": { "type": "integer", "minimum": 1, "maximum": 3840 },
+        "source_height": { "type": "integer", "minimum": 1, "maximum": 2160 },
+        "model_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "runtime": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "device": { "type": "string", "maxLength": 32 },
+        "track_epoch": { "type": "integer", "minimum": 1 },
+        "inference_ms": { "type": "number", "minimum": 0 },
+        "processing_ms": { "type": "number", "minimum": 0 },
+        "detections": { "type": "array", "maxItems": 300, "items": { "$ref": "#/$defs/detection" } },
+        "metrics": {
+          "type": "object",
+          "required": ["processed_fps", "dropped_frames"],
+          "properties": {
+            "processed_fps": { "type": "number", "minimum": 0, "maximum": 1000 },
+            "dropped_frames": { "type": "integer", "minimum": 0 },
+            "active_tracks": { "type": "integer", "minimum": 0 },
+            "unique_tracks": { "type": "integer", "minimum": 0 },
+            "class_counts": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+            "persistence_errors": { "type": "integer", "minimum": 0 },
+            "echo": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "config": {
+          "type": "object",
+          "properties": {
+            "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+            "classes": { "type": ["array", "null"], "items": { "type": "integer", "minimum": 0 } },
+            "mirror": { "type": "boolean" },
+            "orientation": { "type": "integer" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "landmark": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number", "minimum": -10, "maximum": 10 },
+        "y": { "type": "number", "minimum": -10, "maximum": 10 },
+        "z": { "type": "number" },
+        "visibility": { "type": ["number", "null"] },
+        "presence": { "type": ["number", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "landmarks": {
+      "type": "object",
+      "required": ["v", "type", "session_id", "frame_id", "source_timestamp_ms", "sets"],
+      "properties": {
+        "v": { "const": 1 },
+        "type": { "const": "landmarks" },
+        "session_id": { "type": "string" },
+        "frame_id": { "type": "integer", "minimum": 0 },
+        "source_timestamp_ms": { "type": "integer", "minimum": 0 },
+        "model_id": { "type": "string" },
+        "sets": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "required": ["kind", "landmarks"],
+            "properties": {
+              "kind": { "enum": ["pose", "hand"] },
+              "handedness": { "type": ["string", "null"], "enum": ["Left", "Right", "Unknown", null] },
+              "score": { "type": ["number", "null"] },
+              "label": { "type": ["string", "null"], "maxLength": 64 },
+              "landmarks": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/landmark" } }
+            },
+            "additionalProperties": false
+          }
+        },
+        "gestures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["gesture", "confidence"],
+            "properties": {
+              "gesture": { "type": "string", "maxLength": 64 },
+              "handedness": { "type": ["string", "null"] },
+              "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "exercise": {
+          "type": ["object", "null"],
+          "required": ["exercise", "reps"],
+          "properties": {
+            "exercise": { "type": "string", "maxLength": 64 },
+            "reps": { "type": "integer", "minimum": 0 },
+            "left_reps": { "type": "integer", "minimum": 0 },
+            "right_reps": { "type": "integer", "minimum": 0 },
+            "experimental": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "zone_event": {
+      "type": "object",
+      "required": ["v", "type", "session_id", "frame_id", "source_timestamp_ms", "event"],
+      "properties": {
+        "v": { "const": 1 },
+        "type": { "const": "zone_event" },
+        "session_id": { "type": "string" },
+        "frame_id": { "type": "integer", "minimum": 0 },
+        "source_timestamp_ms": { "type": "integer", "minimum": 0 },
+        "event": {
+          "type": "object",
+          "required": [
+            "event_key", "event_type", "zone_key", "zone_revision", "zone_kind",
+            "track_id", "class_id", "label", "confidence", "timestamp_ms"
+          ],
+          "properties": {
+            "event_key": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "event_type": { "enum": ["zone_enter", "zone_exit", "dwell", "line_cross"] },
+            "zone_key": { "type": "string", "maxLength": 64 },
+            "zone_revision": { "type": "integer", "minimum": 1 },
+            "zone_kind": { "enum": ["zone", "tripwire"] },
+            "track_id": { "type": "string", "maxLength": 64 },
+            "class_id": { "type": "integer", "minimum": 0 },
+            "label": { "type": "string", "maxLength": 200 },
+            "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+            "timestamp_ms": { "type": "integer", "minimum": 0 },
+            "dwell_ms": { "type": ["integer", "null"], "minimum": 0 },
+            "direction": { "type": ["string", "null"] },
+            "reason": { "type": ["string", "null"], "maxLength": 64 },
+            "sequence": { "type": "integer", "minimum": 0 },
+            "payload": { "type": "object" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "session_state": {
+      "type": "object",
+      "required": ["v", "type", "session_id", "status"],
+      "properties": {
+        "v": { "const": 1 },
+        "type": { "const": "session_state" },
+        "session_id": { "type": "string" },
+        "status": { "enum": ["CREATED", "STARTING", "ACTIVE", "STOPPING", "STOPPED", "ERROR", "EXPIRED"] },
+        "track_epoch": { "type": "integer", "minimum": 1 },
+        "model_id": { "type": "string" },
+        "runtime": { "type": "string" },
+        "device": { "type": "string" },
+        "mode": { "type": "string" },
+        "config_revision": { "type": "integer", "minimum": 1 },
+        "transport": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "required": ["v", "type", "code", "message"],
+      "properties": {
+        "v": { "const": 1 },
+        "type": { "const": "error" },
+        "code": { "type": "string", "maxLength": 64 },
+        "message": { "type": "string", "maxLength": 500 },
+        "frame_id": { "type": "integer", "minimum": 0 },
+        "reason": { "type": "string", "maxLength": 64 },
+        "recoverable": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "heartbeat": {
+      "type": "object",
+      "required": ["v", "type", "session_id"],
+      "properties": {
+        "v": { "const": 1 },
+        "type": { "const": "heartbeat" },
+        "session_id": { "type": "string" },
+        "status": { "type": "string" },
+        "track_epoch": { "type": "integer", "minimum": 1 },
+        "server_time": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "config_ack": {
+      "type": "object",
+      "required": ["v", "type", "session_id", "config_revision", "config"],
+      "properties": {
+        "v": { "const": 1 },
+        "type": { "const": "config_ack" },
+        "session_id": { "type": "string" },
+        "config_revision": { "type": "integer", "minimum": 1 },
+        "track_epoch": { "type": "integer", "minimum": 1 },
+        "config": { "type": "object" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

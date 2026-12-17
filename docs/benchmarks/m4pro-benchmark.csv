@@ -1,0 +1,4 @@
+runtime_requested,runtime_actual,device_actual,model,mean_ms,p50_ms,p95_ms,p99_ms,throughput_fps,cold_start_ms,outputs_last_frame,weights_sha256
+pytorch,pytorch-mps,mps,yolo11n,8.942,8.765,10.531,11.021,111.84,2505.86,5,0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1
+onnx,onnx-cpu,cpu,yolo11n,22.194,21.968,23.096,23.59,45.06,96.28,5,9da35bd857ebe5383414b81bcc388178b9981dbb0b018d868068f1b8d9fcf5f0
+onnx-coreml,onnx-coreml,coreml,yolo11n,6.654,6.654,6.938,6.956,150.28,2027.89,5,9da35bd857ebe5383414b81bcc388178b9981dbb0b018d868068f1b8d9fcf5f0

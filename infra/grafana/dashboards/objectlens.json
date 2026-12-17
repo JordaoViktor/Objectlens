@@ -1,0 +1,55 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Active live sessions",
+      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
+      "targets": [{"expr": "objectlens_active_sessions", "refId": "A"}]
+    },
+    {
+      "id": 2,
+      "type": "graph",
+      "title": "Frames received / dropped per second",
+      "gridPos": {"h": 8, "w": 12, "x": 6, "y": 0},
+      "targets": [
+        {"expr": "rate(objectlens_frames_received_total[1m])", "legendFormat": "received {{transport}}", "refId": "A"},
+        {"expr": "rate(objectlens_frames_dropped_total[1m])", "legendFormat": "dropped {{reason}}", "refId": "B"}
+      ]
+    },
+    {
+      "id": 3,
+      "type": "graph",
+      "title": "Inference latency p50/p95 (ms)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [
+        {"expr": "histogram_quantile(0.50, sum by (le, runtime, model) (rate(objectlens_inference_duration_seconds_bucket[5m]))) * 1000", "legendFormat": "p50 {{runtime}} {{model}}", "refId": "A"},
+        {"expr": "histogram_quantile(0.95, sum by (le, runtime, model) (rate(objectlens_inference_duration_seconds_bucket[5m]))) * 1000", "legendFormat": "p95 {{runtime}} {{model}}", "refId": "B"}
+      ]
+    },
+    {
+      "id": 4,
+      "type": "graph",
+      "title": "Offline job duration (s)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum by (le) (rate(objectlens_job_duration_seconds_bucket[15m])))", "legendFormat": "p95", "refId": "A"}
+      ]
+    },
+    {
+      "id": 5,
+      "type": "graph",
+      "title": "API p95 latency (s)",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 16},
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum by (le, route) (rate(objectlens_api_request_duration_seconds_bucket[5m])))", "legendFormat": "{{route}}", "refId": "A"}
+      ]
+    }
+  ],
+  "schemaVersion": 39,
+  "title": "ObjectLens Overview",
+  "uid": "objectlens-overview",
+  "version": 1
+}

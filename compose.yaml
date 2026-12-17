@@ -1,0 +1,184 @@
+name: objectlens
+
+x-api-env: &api-env
+  APP_ENV: ${APP_ENV:-development}
+  API_HOST: 0.0.0.0
+  API_PORT: 8000
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-objectlens}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/objectlens
+  REDIS_URL: redis://redis:6379/0
+  SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  MODEL_MANIFEST: models/manifest.json
+  MODEL_DIR: /app/.local/models
+  MEDIA_DIR: /data/media
+  ARTIFACT_DIR: /data/artifacts
+  INFERENCE_RUNTIME: ${INFERENCE_RUNTIME:-auto}
+  INFERENCE_DEVICE: ${INFERENCE_DEVICE:-auto}
+  DEMO_MODE: ${DEMO_MODE:-false}
+  MAX_LIVE_SESSIONS: ${MAX_LIVE_SESSIONS:-2}
+  MAX_OFFLINE_JOBS: ${MAX_OFFLINE_JOBS:-1}
+  OTEL_ENABLED: ${OTEL_ENABLED:-false}
+  OTEL_EXPORTER_ENDPOINT: http://otel-collector:4318
+  METRICS_ALLOW_PRIVATE: "true"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-objectlens}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: objectlens
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-5432}:5432"
+    volumes:
+      - objectlens_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-objectlens} -d objectlens"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"
+    volumes:
+      - objectlens_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    profiles: ["cpu"]
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.api
+    environment: *api-env
+    command: ["uvicorn", "objectlens.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      - objectlens_media:/data/media
+      - objectlens_artifacts:/data/artifacts
+      - ./.local/models:/app/.local/models:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  worker:
+    profiles: ["cpu"]
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.api
+    environment: *api-env
+    command:
+      - celery
+      - -A
+      - objectlens.workers.celery_app:celery_app
+      - worker
+      - -B
+      - -Q
+      - offline,benchmarks,maintenance
+      - --concurrency=1
+      - --prefetch-multiplier=1
+      - --loglevel=INFO
+    volumes:
+      - objectlens_media:/data/media
+      - objectlens_artifacts:/data/artifacts
+      - ./.local/models:/app/.local/models:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    profiles: ["cpu"]
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.web
+      args:
+        NEXT_PUBLIC_WS_BASE: ${NEXT_PUBLIC_WS_BASE:-ws://localhost:8000}
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      NEXT_PUBLIC_WS_BASE: ${NEXT_PUBLIC_WS_BASE:-ws://localhost:8000}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  prometheus:
+    profiles: ["observability", "cpu"]
+    image: prom/prometheus:v2.55.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - objectlens_prometheus:/prometheus
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  grafana:
+    profiles: ["observability", "cpu"]
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: objectlens
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-CHANGE_ME_LOCAL_GRAFANA_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - objectlens_grafana:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  otel-collector:
+    profiles: ["observability"]
+    image: otel/opentelemetry-collector-contrib:0.115.1
+    command: ["--config=/etc/otel/config.yaml"]
+    volumes:
+      - ./infra/otel/config.yaml:/etc/otel/config.yaml:ro
+    ports:
+      - "127.0.0.1:${OTEL_HTTP_PORT:-4318}:4318"
+    depends_on:
+      - jaeger
+    restart: unless-stopped
+
+  jaeger:
+    profiles: ["observability"]
+    image: jaegertracing/all-in-one:1.64.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:${JAEGER_PORT:-16686}:16686"
+    restart: unless-stopped
+
+volumes:
+  objectlens_pgdata:
+  objectlens_redis:
+  objectlens_media:
+  objectlens_artifacts:
+  objectlens_prometheus:
+  objectlens_grafana:

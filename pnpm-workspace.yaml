@@ -1,0 +1,13 @@
+packages:
+  - "apps/web"
+  - "packages/*"
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - "@tanstack/query-core@5.108.8"
+  - "@tanstack/react-query@5.108.8"
+  - lucide-react@1.94.0
+
+overrides:
+  postcss: 8.5.35
+  tinypool: 2.2.0

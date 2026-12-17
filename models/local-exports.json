@@ -1,0 +1,52 @@
+{
+  "exports": {
+    "yolo11n:onnx": {
+      "sha256": "9da35bd857ebe5383414b81bcc388178b9981dbb0b018d868068f1b8d9fcf5f0",
+      "filename": "yolo11n.onnx",
+      "source_sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+      "opset": 17,
+      "imgsz": 640,
+      "dynamic": false,
+      "simplify": false,
+      "nms_in_graph": false,
+      "precision": "fp32",
+      "generated_at": "2026-12-17T15:42:44.151384+00:00",
+      "export_ms": 974.66,
+      "fixture": "datasets/fixtures/bus.jpg",
+      "parity": {
+        "reference_count": 5,
+        "candidate_count": 5,
+        "matched_count": 5,
+        "class_agreement": 1.0,
+        "mean_iou": 0.9711,
+        "min_iou": 0.9394,
+        "max_confidence_diff": 0.225
+      },
+      "parity_passed": true
+    },
+    "yolo11s:onnx": {
+      "sha256": "4ef6dfbbee7cdcfa6373f6ac7bb9758e9823a401212f3cfb4b3bb2b80eeef653",
+      "filename": "yolo11s.onnx",
+      "source_sha256": "85a76fe86dd8afe384648546b56a7a78580c7cb7b404fc595f97969322d502d5",
+      "opset": 17,
+      "imgsz": 640,
+      "dynamic": false,
+      "simplify": false,
+      "nms_in_graph": false,
+      "precision": "fp32",
+      "generated_at": "2026-12-17T18:30:30.060919+00:00",
+      "export_ms": 641.72,
+      "fixture": "datasets/fixtures/bus.jpg",
+      "parity": {
+        "reference_count": 5,
+        "candidate_count": 5,
+        "matched_count": 5,
+        "class_agreement": 1.0,
+        "mean_iou": 0.9733,
+        "min_iou": 0.9488,
+        "max_confidence_diff": 0.054
+      },
+      "parity_passed": true
+    }
+  }
+}
